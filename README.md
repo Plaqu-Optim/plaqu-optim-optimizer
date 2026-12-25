@@ -15,3 +15,7 @@ python -m venv .venv
 `models`, `stock`, `cost` (O1), `validator` (O2), `greedy` (O3), `neighborhood` (O4), `tabu` (O5), `simulation` (O6). `api.optimize(scenario, parameters)` réserve le point d'entrée et lève explicitement `NotImplementedError` tant que le moteur est absent.
 
 Voir [l'architecture et la répartition](docs/architecture.md) et [les tests prévus](tests/README.md).
+
+## O1 disponible
+
+Modèle, préparation FEFO et coût : voir [O1](docs/O1.md). Lancer `python -m pytest` après installation des dépendances de développement.
