@@ -19,3 +19,7 @@ Voir [l'architecture et la répartition](docs/architecture.md) et [les tests pr�
 ## O1 disponible
 
 Modèle, préparation FEFO et coût : voir [O1](docs/O1.md). Lancer `python -m pytest` après installation des dépendances de développement.
+
+## O5 : recherche tabou
+
+Voir [l'interface O5](docs/O5.md). La recherche reçoit le plan initial d'O3 et les voisins faisables d'O4; l'intégration à `api.optimize` attend ces modules.
