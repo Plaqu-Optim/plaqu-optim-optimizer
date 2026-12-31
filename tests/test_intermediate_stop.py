@@ -13,7 +13,7 @@ def test_real_detour_preserves_all_transfers():
     check_visits(scenario, combined, "combined")
     trace = check_visits(scenario, separated, "separated")
     assert trace[1:4] == (
-        VisitLoad("vB", 4, 0, 0), VisitLoad("vD", 0, 0, 1), VisitLoad("vB-2", 1, 1, 4),
+        VisitLoad("vB", "B", 4, 0, 0), VisitLoad("vD", "D", 0, 0, 1), VisitLoad("vB-2", "B", 1, 1, 4),
     )
     assert trace[-1].departure == 0
     first = evaluate_plan(scenario, combined)
