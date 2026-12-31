@@ -16,9 +16,11 @@ from plaqu_optim.exact import (
     compute_optimality_gap,
     enumerate_exact_plans,
     enumerate_exact_routes,
+    fixed_route_neighbor_generator,
 )
+from plaqu_optim.greedy import greedy_plan
 from plaqu_optim.models import Hospital, Plan, Scenario, Transfer
-from plaqu_optim.tabu import NeighborCandidate
+from plaqu_optim.tabu import NeighborCandidate, o4_neighbor_generator
 from plaqu_optim.validator import validate_plan
 
 
@@ -185,3 +187,71 @@ def test_compute_optimality_gap_rejects_invalid_tabu_cost(bad_cost):
     exact = enumerate_exact_plans(scenario)
     with pytest.raises(ValueError):
         compute_optimality_gap(exact, bad_cost, Plan())
+
+
+def test_o8_real_gap_reference_abc_fixed_with_o4_relocate_only():
+    scenario, ref_plan = reference()
+    exact = enumerate_exact_routes(
+        scenario, ref_plan.transfers, instance_name="reference_abc_fixed"
+    )
+    gap = compare_with_tabu(
+        exact,
+        scenario,
+        ref_plan,
+        fixed_route_neighbor_generator(scenario),
+        max_iterations=20,
+        max_without_improvement=10,
+        tabu_tenure=3,
+    )
+
+    assert gap.quantities_mode == "fixed"
+    assert gap.exact_cost == 22.0
+    assert gap.tabu_cost == 22.0
+    assert gap.tabu_cost >= gap.exact_cost
+    assert gap.absolute_gap == 0.0
+    assert gap.relative_gap_percent == 0.0
+
+
+def test_o8_real_gap_two_hospital_choice_with_o4():
+    scenario = two_hospital_choice()
+    exact = enumerate_exact_plans(scenario, instance_name="two_hospital_choice")
+
+    for start_plan in (greedy_plan(scenario).plan, Plan()):
+        gap = compare_with_tabu(
+            exact,
+            scenario,
+            start_plan,
+            o4_neighbor_generator(scenario),
+            max_iterations=20,
+            max_without_improvement=10,
+            tabu_tenure=3,
+        )
+        assert gap.quantities_mode == "optimized"
+        assert gap.exact_cost == 12.0
+        assert gap.tabu_cost == 12.0
+        assert gap.absolute_gap == 0.0
+        assert gap.relative_gap_percent == 0.0
+
+
+def test_o8_real_gap_partial_capacity_with_o4():
+    scenario = partial_capacity_three_hospitals()
+    exact = enumerate_exact_plans(
+        scenario, instance_name="partial_capacity_three_hospitals"
+    )
+
+    for start_plan in (greedy_plan(scenario).plan, Plan()):
+        gap = compare_with_tabu(
+            exact,
+            scenario,
+            start_plan,
+            o4_neighbor_generator(scenario),
+            max_iterations=20,
+            max_without_improvement=10,
+            tabu_tenure=3,
+        )
+        assert gap.quantities_mode == "optimized"
+        assert gap.exact_cost == 33.0
+        assert gap.tabu_cost == 33.0
+        assert gap.absolute_gap == 0.0
+        assert gap.relative_gap_percent == 0.0
+        assert validate_plan(scenario, gap.tabu_plan).is_valid

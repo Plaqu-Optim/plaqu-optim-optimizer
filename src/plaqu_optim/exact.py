@@ -8,8 +8,9 @@ from typing import Literal
 
 from .cost import CostBreakdown, evaluate_plan
 from .models import Plan, Scenario, Transfer, Visit
+from .neighborhood import generate_neighbors
 from .stock import prepare_stock
-from .tabu import NeighborGenerator, tabu_search
+from .tabu import NeighborCandidate, NeighborGenerator, tabu_search
 from .validator import validate_plan
 
 QuantitiesMode = Literal["fixed", "optimized"]
@@ -261,6 +262,23 @@ def compute_optimality_gap(
         evaluated_plans=exact.evaluated_plans,
         feasible_plans=exact.feasible_plans,
     )
+
+
+def fixed_route_neighbor_generator(
+    scenario: Scenario,
+    *,
+    mode: Literal["combined", "separated"] = "combined",
+) -> NeighborGenerator:
+    """Restreindre O4 aux déplacements de visites afin de conserver les quantités fixées."""
+
+    def _generate(current_plan: Plan):
+        return (
+            NeighborCandidate(neighbor.plan, neighbor.move, neighbor.move.inverse)
+            for neighbor in generate_neighbors(scenario, current_plan, mode=mode)
+            if neighbor.move.kind == "relocate"
+        )
+
+    return _generate
 
 
 def compare_with_tabu(
