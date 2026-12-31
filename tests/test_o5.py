@@ -7,7 +7,7 @@ from examples.reference import reference
 from plaqu_optim.cost import evaluate_plan
 from plaqu_optim.greedy import greedy_plan
 from plaqu_optim.models import Distance, Plan, Visit
-from plaqu_optim.tabu import NeighborCandidate, tabu_search
+from plaqu_optim.tabu import NeighborCandidate, optimize_tabu, tabu_search
 from plaqu_optim.validator import validate_plan
 
 
@@ -344,3 +344,74 @@ def test_tabu_rejects_invalid_evaluator_scores(bad_score):
     scenario, _ = reference()
     with pytest.raises(ValueError):
         tabu_search(scenario, Plan(), lambda _: [], evaluator=lambda _s, _p: bad_score)
+
+
+def test_optimize_tabu_with_real_o4_on_dense_scenario():
+    scenario = _dense_scenario()
+    greedy = greedy_plan(scenario)
+
+    result = optimize_tabu(
+        scenario,
+        max_iterations=10,
+        max_without_improvement=5,
+        tabu_tenure=3,
+    )
+
+    assert result.initial_cost == greedy.breakdown.total == 22.0
+    assert result.cost <= greedy.breakdown.total
+    assert validate_plan(scenario, result.plan).is_valid
+    assert evaluate_plan(scenario, result.plan).total == result.cost
+    assert result.runtime_ms >= 0.0
+
+
+def test_optimize_tabu_with_real_o4_improves_from_empty_plan():
+    scenario = _dense_scenario()
+
+    result = optimize_tabu(
+        scenario,
+        initial_plan=Plan(),
+        max_iterations=15,
+        max_without_improvement=5,
+        tabu_tenure=3,
+    )
+
+    assert result.initial_cost == 80.0
+    assert result.cost < result.initial_cost
+    assert result.improvements >= 1
+    assert validate_plan(scenario, result.plan).is_valid
+    assert evaluate_plan(scenario, result.plan).total == result.cost
+
+
+def test_optimize_tabu_with_real_o4_on_sparse_reference():
+    scenario, ref_plan = reference()
+
+    from_greedy = optimize_tabu(scenario, max_iterations=5, max_without_improvement=3, tabu_tenure=2)
+    assert from_greedy.initial_cost == 80.0
+    assert from_greedy.cost == 80.0
+    assert from_greedy.stop_reason == "no_admissible_neighbor"
+
+    from_ref = optimize_tabu(
+        scenario,
+        initial_plan=ref_plan,
+        max_iterations=5,
+        max_without_improvement=3,
+        tabu_tenure=2,
+    )
+    assert from_ref.initial_cost == 22.0
+    assert from_ref.cost <= 22.0
+    assert validate_plan(scenario, from_ref.plan).is_valid
+
+
+def test_optimize_tabu_is_deterministic_and_validates_mode():
+    scenario = _dense_scenario()
+    first = optimize_tabu(scenario, max_iterations=8, max_without_improvement=4, tabu_tenure=2)
+    second = optimize_tabu(scenario, max_iterations=8, max_without_improvement=4, tabu_tenure=2)
+
+    assert first.plan == second.plan
+    assert first.cost == second.cost
+    assert first.iterations == second.iterations
+    assert first.improvements == second.improvements
+    assert first.stop_reason == second.stop_reason
+
+    with pytest.raises(ValueError):
+        optimize_tabu(scenario, mode="invalid")  # type: ignore[arg-type]
