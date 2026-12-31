@@ -4,10 +4,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 from time import perf_counter
-from typing import Callable, Hashable, Iterable
+from typing import Callable, Hashable, Iterable, Literal
 
 from .cost import evaluate_plan
+from .greedy import greedy_plan
 from .models import Plan, Scenario
+from .neighborhood import generate_neighbors
 
 
 @dataclass(frozen=True)
@@ -138,4 +140,43 @@ def tabu_search(
         improvements=improvements,
         runtime_ms=(perf_counter() - started) * 1000,
         stop_reason=stop_reason,
+    )
+
+
+def o4_neighbor_generator(
+    scenario: Scenario,
+    *,
+    mode: Literal["combined", "separated"] = "combined",
+) -> NeighborGenerator:
+    """Adapter le générateur O4 ``generate_neighbors`` à l'interface O5."""
+
+    def _generate(current_plan: Plan) -> Iterable[NeighborCandidate]:
+        return (
+            NeighborCandidate(neighbor.plan, neighbor.move, neighbor.move.inverse)
+            for neighbor in generate_neighbors(scenario, current_plan, mode=mode)
+        )
+
+    return _generate
+
+
+def optimize_tabu(
+    scenario: Scenario,
+    *,
+    initial_plan: Plan | None = None,
+    mode: Literal["combined", "separated"] = "combined",
+    max_iterations: int = 100,
+    max_without_improvement: int = 20,
+    tabu_tenure: int = 5,
+    evaluator: PlanEvaluator | None = None,
+) -> TabuSearchResult:
+    """Chaîner O3 (glouton), O4 (voisins faisables) et O5 (recherche tabou)."""
+    start_plan = greedy_plan(scenario).plan if initial_plan is None else initial_plan
+    return tabu_search(
+        scenario,
+        start_plan,
+        o4_neighbor_generator(scenario, mode=mode),
+        max_iterations=max_iterations,
+        max_without_improvement=max_without_improvement,
+        tabu_tenure=tabu_tenure,
+        evaluator=evaluator,
     )
