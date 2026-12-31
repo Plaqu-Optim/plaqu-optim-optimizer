@@ -19,3 +19,5 @@ Voir [l'architecture et la répartition](docs/architecture.md) et [les tests pr�
 ## O1 disponible
 
 Modèle, préparation FEFO et coût : voir [O1](docs/O1.md). Lancer `python -m pytest` après installation des dépendances de développement.
+
+[O4 · Générer les voisins et utiliser les clés tabou](docs/O4.md)
