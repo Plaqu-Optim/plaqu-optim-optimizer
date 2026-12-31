@@ -40,6 +40,9 @@ NeighborGenerator = Callable[[Plan], Iterable[NeighborCandidate]]
 PlanEvaluator = Callable[[Scenario, Plan], float]
 
 
+_IMPROVEMENT_EPS = 1e-9
+
+
 def _cost(scenario: Scenario, plan: Plan) -> float:
     return evaluate_plan(scenario, plan).total
 
@@ -102,7 +105,7 @@ def tabu_search(
                 raise TypeError("O4 doit produire des NeighborCandidate")
             candidate_cost = score(candidate.plan)
             is_tabu = tabu_until.get(candidate.move_id, 0) >= iteration
-            aspiration = candidate_cost < best_cost
+            aspiration = candidate_cost < best_cost - _IMPROVEMENT_EPS
             if not is_tabu or aspiration:
                 admissible.append((candidate_cost, candidate))
 
@@ -116,7 +119,7 @@ def tabu_search(
         iterations = iteration
         tabu_until[next_candidate.inverse_move_id] = iteration + tabu_tenure
 
-        if current_cost < best_cost:
+        if current_cost < best_cost - _IMPROVEMENT_EPS:
             best_plan = current_plan
             best_cost = current_cost
             improvements += 1

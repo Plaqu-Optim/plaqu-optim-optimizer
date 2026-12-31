@@ -1,6 +1,6 @@
 # plaqu-optim-optimizer
 
-Moteur Python indépendant de FastAPI et React. Structure initiale ; les algorithmes ne sont pas encore implémentés.
+Moteur Python indépendant de FastAPI et React. O1, O2 et O3 sont disponibles. O5 contient la recherche tabou; son intégration attend O4.
 
 ## Installation (PowerShell, Python 3.11+)
 
@@ -12,14 +12,17 @@ python -m venv .venv
 
 ## Modules
 
-`models`, `stock`, `cost` (O1), `validator` (O2), `greedy` (O3), `neighborhood` (O4), `tabu` (O5), `simulation` (O6). `api.optimize(scenario, parameters)` réserve le point d'entrée et lève explicitement `NotImplementedError` tant que le moteur est absent.
+`models`, `stock`, `cost` (O1), `validator` (O2), `greedy` (O3), `neighborhood` (O4), `tabu` (O5), `simulation` (O6). `api.optimize(scenario, parameters)` attend le raccordement O4 et B4.
 
 Voir [l'architecture et la répartition](docs/architecture.md) et [les tests prévus](tests/README.md).
 
-## O1 disponible
+## Optimisation disponible
 
-Modèle, préparation FEFO et coût : voir [O1](docs/O1.md). Lancer `python -m pytest` après installation des dépendances de développement.
+O1 fournit le modèle, la préparation FEFO et le coût ([documentation](docs/O1.md)). O2 valide les plans et O3 construit le plan glouton. O5 applique la recherche tabou sur un callback de voisins fourni par O4; voir [O5](docs/O5.md).
+
+Lancer `python -m pytest` après installation des dépendances de développement.
 
 ## O5 : recherche tabou
 
-Voir [l'interface O5](docs/O5.md). La recherche reçoit le plan initial d'O3 et les voisins faisables d'O4; l'intégration à `api.optimize` attend ces modules.
+Voir [l'interface O5](docs/O5.md). La recherche reçoit le plan initial d'O3 et les voisins faisables d'O4.
+
