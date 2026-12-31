@@ -101,3 +101,38 @@ def test_separated_relocation_is_unique_and_reversible():
 def test_invalid_mode():
     with pytest.raises(ValueError, match="Mode"):
         list(generate_neighbors(*reference(), mode="other"))
+
+
+def test_separated_addition_requires_an_intermediate_hospital():
+    scenario, plan = connected()
+    first = next(n.plan for n in generate_neighbors(scenario, plan)
+                 if n.move.kind == "remove" and stops(n.plan) == "AB")
+    # B-C-A-B est possible, mais A-B-B-C ne sépare pas les deux passages.
+    additions = [stops(n.plan) for n in generate_neighbors(scenario, first, mode="separated")
+                 if n.move.kind == "add"]
+    assert "BCAB" in additions and "ABBC" not in additions
+    scenario = replace(scenario, lots=(*scenario.lots, Lot("DY", "D", "Y", 1, scenario.date)))
+    via_d = next(n.plan for n in generate_neighbors(scenario, first, mode="separated")
+                 if stops(n.plan) == "ABDC")
+    neighbors = list(generate_neighbors(scenario, via_d, mode="separated"))
+    detours = [n.plan for n in neighbors if stops(n.plan) == "ABDBC"]
+    assert {p.transfers[-1].quantity for p in detours} == {1, 2}
+    for p in detours:
+        assert p.visits[1].deliveries and not p.visits[1].pickups
+        assert p.visits[3].pickups and not p.visits[3].deliveries
+        assert validate_plan(scenario, p, allow_repeated_visits=True).is_valid
+    assert not any("BB" in stops(n.plan) for n in neighbors)
+
+
+def test_equivalent_removals_and_quantities_are_deduplicated():
+    scenario, plan = connected()
+    a, b, _ = plan.visits
+    t = replace(plan.transfers[0], id="t1", quantity=1)
+    twin = replace(t, id="t2")
+    ids = (t.id, twin.id)
+    split = Plan((replace(a, pickups=ids), replace(b, deliveries=ids, pickups=())), (t, twin))
+    neighbors = list(generate_neighbors(scenario, split))
+    assert sum(n.move.kind == "remove" for n in neighbors) == 1
+    assert sum(n.move.kind == "quantity" for n in neighbors) == 1
+    assert all(validate_plan(scenario, n.plan).is_valid for n in neighbors)
+    assert any(n.plan.transfers[-1].id == "t3" for n in neighbors)
