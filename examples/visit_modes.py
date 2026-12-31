@@ -13,17 +13,17 @@ def with_intermediate_stop():
     scenario = replace(
         scenario,
         hospitals=(*scenario.hospitals, Hospital("D")),
-        lots=(*scenario.lots, Lot("DZ", "D", "Z", 1, scenario.date)),
-        demands=(*scenario.demands, Demand("C", "Z", 1)),
+        lots=(*scenario.lots, Lot("DX", "D", "X", 1, scenario.date)),
+        demands=(*scenario.demands, Demand("C", "X", 1)),
         distances=(*scenario.distances, Distance("B", "D", 2),
                    Distance("D", "C", 3), Distance("D", "B", 2)),
     )
     a, b, c = plan.visits
-    d = Visit("vD", "D", pickups=("tZ",))
-    c = replace(c, deliveries=("tY", "tZ"))
+    d = Visit("vD", "D", pickups=("tDX",))
+    c = replace(c, deliveries=("tY", "tDX"))
     combined = replace(
         plan, visits=(a, b, d, c),
-        transfers=(*plan.transfers, Transfer("tZ", "DZ", "C", 1)),
+        transfers=(*plan.transfers, Transfer("tDX", "DX", "C", 1)),
     )
     separated = replace(combined, visits=(
         a, replace(b, pickups=()), d, replace(b, id="vB-2", deliveries=()), c,

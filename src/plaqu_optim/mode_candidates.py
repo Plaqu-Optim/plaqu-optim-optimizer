@@ -21,14 +21,14 @@ def visit_blocks(scenario: Scenario, transfers: tuple[Transfer, ...], mode: Visi
         deliveries[transfer.destination_id].append(transfer.id)
 
     blocks = []
-    for site in deliveries:
+    for number, site in enumerate(deliveries, start=1):
         drop = tuple(deliveries[site])
         take = tuple(pickups[site])
         if mode == VisitMode.SEPARATED and drop and take:
-            blocks.append(Visit(f"delivery:{site}", site, deliveries=drop))
-            blocks.append(Visit(f"pickup:{site}", site, pickups=take))
+            blocks.append(Visit(f"delivery-{number}", site, deliveries=drop))
+            blocks.append(Visit(f"pickup-{number}", site, pickups=take))
         elif drop or take:
-            blocks.append(Visit(f"visit:{site}", site, drop, take))
+            blocks.append(Visit(f"visit-{number}", site, drop, take))
     return tuple(blocks)
 
 
