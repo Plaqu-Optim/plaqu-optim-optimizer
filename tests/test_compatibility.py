@@ -58,7 +58,7 @@ def test_local_stock_prefers_exact_match_and_protects_o_minus():
     assert balance.consumed_by_lot == {"lot_Om": 2, "lot_ABp": 2}
 
 
-def test_local_stock_uses_compatible_donor_when_exact_stock_missing():
+def test_local_stock_does_not_use_incompatible_donor():
     day = date(2026, 12, 1)
     scenario = Scenario(
         date=day,
@@ -73,9 +73,8 @@ def test_local_stock_uses_compatible_donor_when_exact_stock_missing():
         vehicle_capacity=4,
     )
     balance = prepare_stock(scenario)
-    # A+ (moins polyvalent que O-) doit être consommé en priorité.
-    assert balance.consumed_by_lot == {"lot_Ap": 2, "lot_Om": 0}
-    assert balance.deficits == {("A", "AB+"): 0}
+    assert balance.consumed_by_lot == {"lot_Om": 0, "lot_Ap": 0}
+    assert balance.deficits == {("A", "AB+"): 2}
 
 
 def _cross_group_scenario() -> Scenario:
@@ -137,7 +136,7 @@ def test_greedy_tabu_and_exact_handle_cross_group_transfer():
     greedy = greedy_plan(scenario)
     assert greedy.validation.is_valid
     assert greedy.breakdown.total == 10.0
-    assert greedy.plan.transfers[0].target_category == "O-"
+    assert greedy.plan.transfers[0].target_category is None
 
     tabu = optimize_tabu(scenario, max_iterations=10, max_without_improvement=5, tabu_tenure=3)
     assert tabu.cost == 10.0
@@ -152,7 +151,7 @@ def test_cost_rejects_incompatible_target_category():
     scenario = _cross_group_scenario()
     bad_plan = Plan(
         visits=(Visit("v1", "A", pickups=("t1",)), Visit("v2", "B", deliveries=("t1",))),
-        transfers=(Transfer("t1", "lot_Om", "B", 1, target_category="O-"),),
+        transfers=(Transfer("t1", "lot_Om", "B", 1, target_category="O+"),),
     )
     with pytest.raises(ValueError):
         evaluate_plan(scenario, bad_plan)
