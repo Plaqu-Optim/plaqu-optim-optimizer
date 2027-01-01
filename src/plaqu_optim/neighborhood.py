@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from itertools import count
 from typing import Literal
 
+from .compatibility import is_compatible
 from .models import Plan, Scenario, Transfer, Visit
 from .stock import prepare_stock
 from .validator import validate_plan
@@ -27,8 +28,10 @@ class Neighbor:
     move: Move
 
 
-def _key(t: Transfer) -> tuple[str, str, int]:
+def _key(t: Transfer) -> tuple:
     # Les identifiants techniques peuvent changer après suppression et réinsertion.
+    if t.target_category is not None:
+        return t.lot_id, t.destination_id, t.quantity, t.target_category
     return t.lot_id, t.destination_id, t.quantity
 
 
@@ -70,10 +73,12 @@ def _edits(scenario: Scenario, plan: Plan, separated: bool) -> Iterator[Neighbor
                 yield Neighbor(Plan(plan.visits, transfers), Move("quantity", _key(t), _key(changed)))
 
         origin = lots[t.lot_id]
+        target = t.target_category or origin.category
         for lot in scenario.lots:
-            if lot == origin or lot.category != origin.category or lot.hospital_id == t.destination_id:
+            if lot == origin or not is_compatible(lot.category, target) or lot.hospital_id == t.destination_id:
                 continue
-            changed = replace(t, lot_id=lot.id)
+            new_target = None if lot.category == target else target
+            changed = replace(t, lot_id=lot.id, target_category=new_target)
             transfers = plan.transfers[:i] + (changed,) + plan.transfers[i + 1:]
             move = Move("lot", _key(t), _key(changed))
             if lot.hospital_id == origin.hospital_id:
@@ -119,15 +124,17 @@ def _additions(scenario: Scenario, plan: Plan, separated: bool) -> Iterator[Neig
     lots = {lot.id: lot for lot in scenario.lots}
     for t in plan.transfers:
         stock.surplus_by_lot[t.lot_id] -= t.quantity
-        stock.deficits[t.destination_id, lots[t.lot_id].category] -= t.quantity
+        target = t.target_category or lots[t.lot_id].category
+        stock.deficits[t.destination_id, target] -= t.quantity
     tid = _fresh("t", {t.id for t in plan.transfers})
     for lot in scenario.lots:
         for (site, category), need in stock.deficits.items():
-            if site == lot.hospital_id or category != lot.category:
+            if site == lot.hospital_id or not is_compatible(lot.category, category):
                 continue
             limit = min(stock.surplus_by_lot[lot.id], need, scenario.vehicle_capacity)
+            target_category = None if lot.category == category else category
             for quantity in range(limit, 0, -1):
-                transfer = Transfer(tid, lot.id, site, quantity)
+                transfer = Transfer(tid, lot.id, site, quantity, target_category=target_category)
                 for partial in _attach(plan.visits, lot.hospital_id, tid, "pickups", separated):
                     for visits in _attach(partial, site, tid, "deliveries", separated):
                         trial = Plan(visits, (*plan.transfers, transfer))

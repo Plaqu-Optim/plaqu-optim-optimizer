@@ -28,7 +28,7 @@ def _pairs(candidates: tuple[Candidate, ...]) -> Iterator[Draft]:
     for first in _extensions(Draft(), candidates):
         start = first.transfers[0]
         for second in candidates:
-            if (second.lot_id, second.destination) == (start.lot_id, start.destination):
+            if (second.lot_id, second.destination, second.category) == (start.lot_id, start.destination, start.category):
                 continue
             yield from insertions(first, second)
 
@@ -39,7 +39,7 @@ def search_mode(scenario: Scenario, mode: VisitMode, *, budget: int) -> SearchRe
     if type(budget) is not int or budget <= 0:
         raise ValueError("Budget invalide")
     candidates = tuple(sorted(candidates_from_scenario(scenario), key=lambda c: (
-        c.expires_on, c.lot_id, c.destination,
+        c.expires_on, c.lot_id, c.destination, c.category,
     )))
     current = Draft()
     best = SearchResult(Plan(), evaluate_plan(scenario, Plan()), 0)

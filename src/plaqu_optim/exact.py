@@ -6,6 +6,7 @@ from itertools import permutations
 from math import isfinite
 from typing import Literal
 
+from .compatibility import is_compatible
 from .cost import CostBreakdown, evaluate_plan
 from .models import Plan, Scenario, Transfer, Visit
 from .neighborhood import generate_neighbors
@@ -150,7 +151,7 @@ def _iter_allocations(
         if deficit <= 0:
             continue
         for lot in sorted(scenario.lots, key=lambda item: item.id):
-            if lot.category != category or lot.hospital_id == destination_id:
+            if not is_compatible(lot.category, category) or lot.hospital_id == destination_id:
                 continue
             if lot.expires_on < scenario.date:
                 continue
@@ -178,10 +179,11 @@ def _iter_allocations(
             remaining_deficit[key],
             scenario.vehicle_capacity,
         )
+        target_category = None if lots[lot_id].category == category else category
         for qty in range(1, upper + 1):
             remaining_surplus[lot_id] -= qty
             remaining_deficit[key] -= qty
-            chosen.append(Transfer(f"t{len(chosen) + 1}", lot_id, destination_id, qty))
+            chosen.append(Transfer(f"t{len(chosen) + 1}", lot_id, destination_id, qty, target_category=target_category))
             yield from backtrack(index + 1)
             chosen.pop()
             remaining_surplus[lot_id] += qty
