@@ -16,9 +16,11 @@ from .exact import enumerate_exact_plans
 from .greedy import greedy_plan
 from .models import Plan, Scenario
 from .tabu import optimize_tabu
+from .tabu_modes import compare_tabu
 from .validator import validate_plan
+from .visit_modes import VisitMode, check_visits
 
-StrategyName = Literal["no_sharing", "fixed_reference", "greedy", "tabu", "exact"]
+StrategyName = Literal["no_sharing", "fixed_reference", "greedy", "tabu", "exact", "tabu_combined", "tabu_separated"]
 
 
 @dataclass(frozen=True)
@@ -92,10 +94,13 @@ def _evaluate_strategy(
     feasible_plans: int | None = None,
 ) -> StrategyResult:
     """Valider un plan avec O2 avant de calculer son coût avec O1."""
-    validation = validate_plan(scenario, plan)
-    if not validation.is_valid:
-        details = "; ".join(f"{v.code}: {v.message}" for v in validation.violations)
-        raise ValueError(f"Plan infaisable pour {scenario_name} / {strategy} ({details})")
+    if strategy in ("tabu_combined", "tabu_separated"):
+        check_visits(scenario, plan, VisitMode(strategy.removeprefix("tabu_")))
+    else:
+        validation = validate_plan(scenario, plan)
+        if not validation.is_valid:
+            details = "; ".join(f"{v.code}: {v.message}" for v in validation.violations)
+            raise ValueError(f"Plan infaisable pour {scenario_name} / {strategy} ({details})")
 
     breakdown = evaluate_plan(scenario, plan)
     gain = baseline_cost - breakdown.total
@@ -135,9 +140,11 @@ def compare_strategies(
     tabu_tenure: int = 5,
     include_exact: bool = False,
     max_transfers: int | None = None,
+    include_visit_modes: bool = False,
 ) -> ScenarioComparison:
     """Comparer ``no_sharing``, ``greedy`` (O3), ``tabu`` (O5/O4) et options sur un scénario.
 
+    - ``include_visit_modes`` ajoute les deux recherches O7 à budget identique.
     - ``reference_plan`` (optionnel) est évalué sans présumer de son optimalité.
     - ``include_exact`` (optionnel, ``False`` par défaut) appelle O8 sur les petites instances.
     - Aucun ordre de coût n'est imposé : les valeurs retournées reflètent strictement O1.
@@ -204,6 +211,19 @@ def compare_strategies(
         )
     )
 
+    if include_visit_modes:
+        modes = compare_tabu(
+            scenario, max_iterations=max_iterations,
+            max_without_improvement=max_without_improvement, tabu_tenure=tabu_tenure,
+        )
+        for strategy, run in (("tabu_combined", modes.combined), ("tabu_separated", modes.separated)):
+            result = run.result
+            results.append(_evaluate_strategy(
+                scenario, scenario_name, strategy, result.plan, baseline_cost,
+                iterations=result.iterations, improvements=result.improvements,
+                stop_reason=result.stop_reason, runtime_ms=run.runtime_ms,
+            ))
+
     if include_exact:
         exact_started = perf_counter()
         exact = enumerate_exact_plans(
@@ -236,6 +256,7 @@ def compare_scenarios(
     max_iterations: int = 100,
     max_without_improvement: int = 20,
     tabu_tenure: int = 5,
+    include_visit_modes: bool = False,
 ) -> tuple[ScenarioComparison, ...]:
     """Exécuter la même comparaison de stratégies sur une liste de scénarios nommés."""
     if not cases:
@@ -256,6 +277,7 @@ def compare_scenarios(
             max_without_improvement=max_without_improvement,
             tabu_tenure=tabu_tenure,
             include_exact=case.include_exact,
+            include_visit_modes=include_visit_modes,
             max_transfers=case.max_transfers,
         )
         for case in cases
