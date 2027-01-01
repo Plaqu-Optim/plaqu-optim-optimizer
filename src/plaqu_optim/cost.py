@@ -1,5 +1,6 @@
 """Évaluation d'un plan ; la validation de l'ordre et des charges relève de O2."""
 from dataclasses import dataclass
+from .compatibility import is_compatible
 from .models import Plan, Scenario
 from .stock import prepare_stock
 
@@ -35,7 +36,10 @@ def evaluate_plan(scenario: Scenario, plan: Plan) -> CostBreakdown:
         lot = lots[transfer.lot_id]
         if transfer.destination_id == lot.hospital_id:
             raise ValueError("Origine et destination identiques")
-        key = (transfer.destination_id, lot.category)
+        target = transfer.target_category or lot.category
+        if not is_compatible(lot.category, target):
+            raise ValueError(f"Catégorie {lot.category} incompatible avec {target}")
+        key = (transfer.destination_id, target)
         if key not in remaining or transfer.quantity > remaining[key]:
             raise ValueError("Destination/catégorie sans déficit suffisant")
         if transfer.quantity > surplus[lot.id]:

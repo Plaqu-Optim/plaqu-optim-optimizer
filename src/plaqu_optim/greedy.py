@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Callable, Iterable
 
+from .compatibility import is_compatible
 from .cost import CostBreakdown, evaluate_plan
 from .models import Plan as OfficialPlan
 from .models import Scenario as OfficialScenario
@@ -120,13 +121,23 @@ def build_greedy(
         history.append(cost)
 
 
-def to_official_plan(plan: Plan) -> OfficialPlan:
+def to_official_plan(plan: Plan, lot_categories: dict[str, str] | None = None) -> OfficialPlan:
     visits = tuple(
         OfficialVisit(f"v{index + 1}", visit.hospital, visit.deliveries, visit.pickups)
         for index, visit in enumerate(plan.visits)
     )
     transfers = tuple(
-        OfficialTransfer(transfer.id, transfer.lot_id, transfer.destination, transfer.quantity)
+        OfficialTransfer(
+            transfer.id,
+            transfer.lot_id,
+            transfer.destination,
+            transfer.quantity,
+            target_category=(
+                transfer.category
+                if lot_categories is not None and lot_categories.get(transfer.lot_id) != transfer.category
+                else None
+            ),
+        )
         for transfer in plan.transfers
     )
     return OfficialPlan(visits, transfers)
@@ -134,12 +145,11 @@ def to_official_plan(plan: Plan) -> OfficialPlan:
 
 def candidates_from_scenario(scenario: OfficialScenario):
     balance = prepare_stock(scenario)
-    lots = {lot.id: lot for lot in scenario.lots}
     for (hospital, category), deficit in sorted(balance.deficits.items()):
         if deficit <= 0:
             continue
         for lot in scenario.lots:
-            if lot.category != category or lot.hospital_id == hospital:
+            if not is_compatible(lot.category, category) or lot.hospital_id == hospital:
                 continue
             quantity = min(deficit, balance.surplus_by_lot[lot.id], scenario.vehicle_capacity)
             if quantity > 0:
@@ -148,15 +158,16 @@ def candidates_from_scenario(scenario: OfficialScenario):
 
 def greedy_plan(scenario: OfficialScenario, candidates_for=None) -> OfficialGreedyResult:
     supply = candidates_for if candidates_for is not None else (lambda _: candidates_from_scenario(scenario))
+    lot_categories = {lot.id: lot.category for lot in scenario.lots}
 
     def is_feasible(plan: Plan) -> bool:
-        return validate_plan(scenario, to_official_plan(plan)).is_valid
+        return validate_plan(scenario, to_official_plan(plan, lot_categories)).is_valid
 
     def cost_of(plan: Plan) -> float:
-        return evaluate_plan(scenario, to_official_plan(plan)).total
+        return evaluate_plan(scenario, to_official_plan(plan, lot_categories)).total
 
     result = build_greedy(supply, is_feasible, cost_of)
-    official_plan = to_official_plan(result.plan)
+    official_plan = to_official_plan(result.plan, lot_categories)
     return OfficialGreedyResult(
         plan=official_plan,
         validation=validate_plan(scenario, official_plan),

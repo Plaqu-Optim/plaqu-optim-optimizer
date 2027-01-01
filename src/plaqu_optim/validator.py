@@ -1,6 +1,7 @@
 """O2 : vérification physique des tournées et calcul des charges."""
 from dataclasses import dataclass
 
+from .compatibility import is_compatible
 from .models import Plan, Scenario
 from .stock import prepare_stock
 
@@ -81,11 +82,14 @@ def validate_plan(
             return reject("EXPIRED_LOT", f"Lot déjà périmé : {lot.id}", transfer_id=tid)
         if transfer.quantity > surplus[lot.id]:
             return reject("INSUFFICIENT_SURPLUS", f"Surplus valide insuffisant pour le lot {lot.id}", transfer_id=tid)
-        key = (transfer.destination_id, lot.category)
+        target = transfer.target_category or lot.category
+        if not is_compatible(lot.category, target):
+            return reject("INCOMPATIBLE_CATEGORY", f"Catégorie {lot.category} incompatible avec {target} à {transfer.destination_id}", transfer_id=tid)
+        key = (transfer.destination_id, target)
         if key not in deficits:
-            return reject("INCOMPATIBLE_CATEGORY", f"Aucun besoin de catégorie {lot.category} à {transfer.destination_id}", transfer_id=tid)
+            return reject("INCOMPATIBLE_CATEGORY", f"Aucun besoin de catégorie {target} à {transfer.destination_id}", transfer_id=tid)
         if transfer.quantity > deficits[key]:
-            return reject("EXCESS_DELIVERY", f"Déficit résiduel insuffisant à {transfer.destination_id} pour {lot.category}", transfer_id=tid)
+            return reject("EXCESS_DELIVERY", f"Déficit résiduel insuffisant à {transfer.destination_id} pour {target}", transfer_id=tid)
         surplus[lot.id] -= transfer.quantity
         deficits[key] -= transfer.quantity
 

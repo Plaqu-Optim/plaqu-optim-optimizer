@@ -122,10 +122,13 @@ class Transfer:
     lot_id: str
     destination_id: str
     quantity: int
+    target_category: str | None = None
 
     def __post_init__(self):
         for value in (self.id, self.lot_id, self.destination_id):
             identifier(value)
+        if self.target_category is not None:
+            identifier(self.target_category)
         quantity(self.quantity)
         if self.quantity == 0:
             raise ValueError("Un transfert doit être strictement positif")
